@@ -1,0 +1,5 @@
+{
+  "name": "nawaf",
+  "version": "0.1.0",
+  "description": "Brace strip checks for UUIDs and IDs (typescript, single file, no dependencies)"
+}
