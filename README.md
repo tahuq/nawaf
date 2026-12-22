@@ -1,87 +1,103 @@
-# nawaf
+# jihum
 
-Lint-style brace strip checks for UUIDs and IDs, implemented in TypeScript with zero dependencies.
+Bounding box calculator CLI: jihum works out enclosing rectangles for latitude and longitude data, needing zero setup and no extra libraries.
 
-Brace strip checks for UUIDs and IDs (typescript, single file, no dependencies)
+Python code by the name jihum that derives map extents from your points.
 
-## Documentation
 
-- [Usage](./USAGE.md)
-- [Design](./DESIGN.md)
+## Where to read more
 
-## The problem
+- every invocation and option is described in USAGE.md
+- DESIGN.md explains the chosen limits and report shape
+- a short question list about box maths lives in FAQ.md
+- per version differences are logged in CHANGELOG.md
+- worked inputs with their outputs appear in EXAMPLES.md
+- downloads and wiki notes are hosted with the gomyx/jihum project
 
-Edge cases drive this project. Example one: byte order of UUIDs differs in some Microsoft formats. Example two: uppercase and lowercase hex forms denote the same UUID.
+## Reasons for it
 
-## Quick start
+One might suppose nothing is left to do here. That is wrong, because measuring across a globe breaks ordinary planar maths and calls for haversine estimates, and two coordinate systems, web mercator and WGS84, produce similar looking figures that must never be mixed.
 
-```sh
-npx nawaf sample.uuid
-```
-
-From code:
-
-```ts
-import { run } from "./index";
-
-process.exitCode = run(["--json", "sample.uuid"]);
-```
-
-Returns 0 if nothing was found, 1 if any check failed, 2 if the input could not be read.
-
-## Checks
-
-- UUID version 7 is time-ordered, version 4 is random.
-- Some systems store UUIDs with braces or without hyphens.
-- The nil UUID (all zeros) often slips through validation.
-
-## Setup
+## Installation
 
 ```sh
-npm install github:tahuq/nawaf
+cd jihum && python3 -m pip install --no-deps .
 ```
 
-Zero dependencies; requires Node 20 or newer.
+The whole program is a single module built on the standard library. Python older than 3.10 is unsupported.
 
-## Command-line options
+## Invocation
 
-| Option | Effect |
+```sh
+python3 -m jihum parcels.geojson
+```
+
+Calling it from Python:
+
+```python
+import main, sys
+
+sys.exit(main.run(['parcels.geojson', '--format', 'ndjson']))
+```
+
+It finishes with status 0 when nothing is amiss, status 1 when there are findings, and status 2 if reading fails.
+
+## Command switches
+
+| Option | Behaviour |
 |---|---|
-| `--stop` | halt after the first failing check |
-| `--apply` | write fixes to a new file |
-| `--no-output` | only the exit status matters |
+| `--silent` | produce no text, only an exit status |
+| `--limit N` | consider at most the first N positions |
+| `--fail-fast` | end the run at the initial problem |
 
-## Not supported
+## Problems it reports
 
-Pathological inputs may be slow; correctness wins.
+- Text in degree, minute and second style follows no single set of symbols.
+- Arrays in GeoJSON list the easting before the northing, unlike typical map captions.
+- Under RFC 7946, whether a polygon ring turns one way or the other is significant.
 
-## Reporting issues
+## Common queries
 
-Please paste the exact input; most bugs are edge cases.
+**Is it usable inside scripted chains?**
+Yes, that is the main reason it exists. Inspect the status it returns or parse its JSON lines.
 
-## Reference
+**Do results come in a fixed sequence?**
+They are arranged by input location, with the rule's name as the secondary key.
 
-Byte order of UUIDs differs in some Microsoft formats. Uppercase and lowercase hex forms denote the same UUID. UUID version 7 is time-ordered, version 4 is random. Some systems store UUIDs with braces or without hyphens. The nil UUID (all zeros) often slips through validation. ULIDs use Crockford base32 and sort lexically by time.
+**Why was it kept to one module?**
+Vendoring stays trivial and a reviewer can finish it in a sitting.
 
-## Example run
+
+## Current shortcomings
+
+Mainstream formats are understood, while unusual variants get labelled as unrecognised.
+
+## Contributing
+
+Attach a reproducing input to your patch and review goes quickly.
+
+## Background for map points
+
+Shortest paths over a round planet differ from straight lines, so haversine serves as the normal shortcut. Mistaking mercator metres or degrees for WGS84 values is easy because they resemble each other. Sexagesimal angle strings turn up with all sorts of punctuation. Order in the file format is longitude then latitude, contrary to common speech. The ring direction rule comes from the 7946 revision of GeoJSON. Shapes spanning the antimeridian cannot be handled like ordinary ones.
+
+## What the report looks like
 
 ```
-[FIXABLE] nawaf identifier=1 byte order of UUIDs differs in some Microsoft formats
-[FIXABLE] nawaf identifier=2 uppercase and lowercase hex forms denote the same UUID
-[OK] nawaf identifier=3 UUID version 7 is time-ordered, version 4 is random
-[FIXABLE] nawaf identifier=4 some systems store UUIDs with braces or without hyphens
-[WARN] nawaf identifier=5 the nil UUID (all zeros) often slips through validation
-[FIXABLE] nawaf identifier=6 ULIDs use Crockford base32 and sort lexically by time
+[correct this] jihum position 1: shortest paths over a round planet differ from straight lines, so haversine serves as the normal shortcut
+[correct this] jihum position 2: mistaking mercator metres or degrees for WGS84 values is easy because they resemble each other
+[for info] jihum position 3: sexagesimal angle strings turn up with all sorts of punctuation
+[correct this] jihum position 4: order in the file format is longitude then latitude, contrary to common speech
+[correct this] jihum position 5: the ring direction rule comes from the 7946 revision of GeoJSON
 ```
 
-## How it is tested
+## Verification
 
-Tests run every check against small inputs and compare the result with a golden file. Regressions get a new golden file.
+Rules are guarded by example files, each with a saved report that must match exactly. Any corrected bug leaves an example behind.
 
-## Principles
+## Design decisions
 
-Results on stdout, errors on stderr. Everything is a command-line option. Stable ordering of results.
+Reports travel on stdout whereas the program's own error chatter uses stderr. Tolerance is opt in through command switches, never the default. No configuration document exists because switches cover everything.
 
-## Releases
+## Release notes
 
-- No release yet.
+- v0.1.0 marks the debut.
